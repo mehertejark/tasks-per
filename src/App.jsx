@@ -39,6 +39,9 @@ const PRIORITY_COLOR = {
   L: { bg: "#e8f5e9", text: "#2e7d32", border: "#a5d6a7" },
 };
 
+// A task is planned for today when task.today === "T" (blank/null/undefined otherwise)
+const isToday = (t) => t.today === "T";
+
 function sortActiveTasks(tasks, sort) {
   const active = tasks.filter((t) => !t.completed);
   const done = tasks.filter((t) => t.completed);
@@ -116,11 +119,11 @@ function makeDefault() {
       { id: l3, title: "Personal", sort: "manual" },
     ],
     tasks: [
-      { id: uid(), listId: l1, text: "Review project proposal", priority: "H", rank: 1, completed: false },
-      { id: uid(), listId: l1, text: "Send weekly update email", priority: "M", rank: 3, completed: false },
-      { id: uid(), listId: l2, text: "Fix critical bug in prod", priority: "H", rank: 2, completed: false },
-      { id: uid(), listId: l2, text: "Write unit tests", priority: "L", rank: null, completed: false },
-      { id: uid(), listId: l3, text: "Book dentist appointment", priority: "M", rank: 4, completed: false },
+      { id: uid(), listId: l1, text: "Review project proposal", priority: "H", rank: 1, today: "T", completed: false },
+      { id: uid(), listId: l1, text: "Send weekly update email", priority: "M", rank: 3, today: null, completed: false },
+      { id: uid(), listId: l2, text: "Fix critical bug in prod", priority: "H", rank: 2, today: "T", completed: false },
+      { id: uid(), listId: l2, text: "Write unit tests", priority: "L", rank: null, today: null, completed: false },
+      { id: uid(), listId: l3, text: "Book dentist appointment", priority: "M", rank: 4, today: null, completed: false },
     ],
   };
 }
@@ -278,6 +281,26 @@ function PriorityBtn({ priority, onChange }) {
   );
 }
 
+// ── TodayBtn ──────────────────────────────────────────────────────────────────
+// Toggles between "T" (planned for today) and blank.
+function TodayBtn({ today, onChange }) {
+  const on = today === "T";
+  return (
+    <button
+      onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); onChange(on ? null : "T"); }}
+      title={on ? "Planned for today — click to clear" : "Click to plan for today"}
+      style={{
+        background: on ? "#f3e8fd" : "#f8f9fa",
+        color: on ? "#8e24aa" : "#bdbdbd",
+        border: `1.5px solid ${on ? "#ce93d8" : "#dadce0"}`,
+        borderRadius: 4, fontWeight: 700, fontSize: 10, lineHeight: "14px",
+        padding: "1px 5px", cursor: "pointer", flexShrink: 0, fontFamily: "inherit",
+        minWidth: 22, textAlign: "center", userSelect: "none", WebkitTapHighlightColor: "transparent",
+      }}
+    >{on ? "T" : "\u00A0"}</button>
+  );
+}
+
 // ── RankField ─────────────────────────────────────────────────────────────────
 function RankField({ rank, onChange }) {
   const [editing, setEditing] = useState(false);
@@ -350,7 +373,7 @@ function InlineText({ value, onSave, multiline = false, textStyle = {}, placehol
 }
 
 // ── TaskRow ───────────────────────────────────────────────────────────────────
-function TaskRow({ task, onUpdate, onDelete, onComplete, onRank, onPriority, isDragging, onDragStart, onDragEnd, onDragOver, onDrop }) {
+function TaskRow({ task, onUpdate, onDelete, onComplete, onRank, onPriority, onToday, isDragging, onDragStart, onDragEnd, onDragOver, onDrop }) {
   return (
     <div draggable
       onDragStart={(e) => { e.dataTransfer.setData("taskId", task.id); onDragStart(task.id); }}
@@ -365,6 +388,7 @@ function TaskRow({ task, onUpdate, onDelete, onComplete, onRank, onPriority, isD
         textStyle={task.completed ? { textDecoration: "line-through", color: "#9aa0a6" } : { color: "#202124" }} placeholder="Task" />
       <PriorityBtn priority={task.priority} onChange={(p) => onPriority(task.id, p)} />
       <RankField rank={task.rank} onChange={(r) => onRank(task.id, r)} />
+      <TodayBtn today={task.today} onChange={(v) => onToday(task.id, v)} />
       <button onClick={(e) => { e.stopPropagation(); onDelete(task.id); }}
         style={{ background: "none", border: "none", cursor: "pointer", color: "#bdbdbd", fontSize: 17, padding: "0 2px", lineHeight: 1, flexShrink: 0 }}
         title="Delete">×</button>
@@ -376,7 +400,8 @@ function TaskRow({ task, onUpdate, onDelete, onComplete, onRank, onPriority, isD
 function NewTask({ onAdd }) {
   const [text, setText] = useState("");
   const [priority, setPriority] = useState("M");
-  const submit = () => { if (!text.trim()) return; onAdd(text.trim(), priority); setText(""); setPriority("M"); };
+  const [today, setToday] = useState(null);
+  const submit = () => { if (!text.trim()) return; onAdd(text.trim(), priority, today); setText(""); setPriority("M"); setToday(null); };
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 10px", borderTop: "1px solid #f1f3f4", background: "#fafafa", flexShrink: 0 }}>
       <span style={{ color: "#9aa0a6", fontSize: 16, flexShrink: 0 }}>+</span>
@@ -384,6 +409,7 @@ function NewTask({ onAdd }) {
         placeholder="Add a task"
         style={{ flex: 1, border: "none", outline: "none", fontSize: 13, background: "transparent", fontFamily: "inherit", color: "#202124", minWidth: 0 }} />
       <PriorityBtn priority={priority} onChange={setPriority} />
+      <TodayBtn today={today} onChange={setToday} />
       <button onClick={submit}
         style={{ background: "#1a73e8", color: "white", border: "none", borderRadius: 4, fontSize: 12, padding: "3px 8px", cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}>Add</button>
     </div>
@@ -391,7 +417,7 @@ function NewTask({ onAdd }) {
 }
 
 // ── ListCard ──────────────────────────────────────────────────────────────────
-function ListCard({ list, tasks, onAddTask, onUpdateTask, onDeleteTask, onCompleteTask, onRank, onPriority, onDeleteList, onRenameList, onSortChange, onTaskDragStart, onTaskDragEnd, onTaskDragOver, onTaskDrop, onListDragStart, onListDragEnd, onListDragOver, onListDrop, isListDragging, draggingTaskId }) {
+function ListCard({ list, tasks, onAddTask, onUpdateTask, onDeleteTask, onCompleteTask, onRank, onPriority, onToday, onDeleteList, onRenameList, onSortChange, onTaskDragStart, onTaskDragEnd, onTaskDragOver, onTaskDrop, onListDragStart, onListDragEnd, onListDragOver, onListDrop, isListDragging, draggingTaskId }) {
   const [completedOpen, setCompletedOpen] = useState(false);
   const sorted = sortActiveTasks(tasks, list.sort);
   const active = sorted.filter((t) => !t.completed);
@@ -418,7 +444,7 @@ function ListCard({ list, tasks, onAddTask, onUpdateTask, onDeleteTask, onComple
         {active.length === 0 && <div style={{ padding: "18px 10px", color: "#9aa0a6", fontSize: 13, textAlign: "center" }}>No tasks yet</div>}
         {active.map((t) => (
           <TaskRow key={t.id} task={t} isDragging={draggingTaskId === t.id}
-            onUpdate={onUpdateTask} onDelete={onDeleteTask} onComplete={onCompleteTask} onRank={onRank} onPriority={onPriority}
+            onUpdate={onUpdateTask} onDelete={onDeleteTask} onComplete={onCompleteTask} onRank={onRank} onPriority={onPriority} onToday={onToday}
             onDragStart={onTaskDragStart} onDragEnd={onTaskDragEnd}
             onDragOver={(overId) => onTaskDragOver(overId, list.id)}
             onDrop={(overId) => onTaskDrop(overId, list.id)} />
@@ -432,7 +458,7 @@ function ListCard({ list, tasks, onAddTask, onUpdateTask, onDeleteTask, onComple
             </button>
             {completedOpen && done.map((t) => (
               <TaskRow key={t.id} task={t} isDragging={false}
-                onUpdate={onUpdateTask} onDelete={onDeleteTask} onComplete={onCompleteTask} onRank={onRank} onPriority={onPriority}
+                onUpdate={onUpdateTask} onDelete={onDeleteTask} onComplete={onCompleteTask} onRank={onRank} onPriority={onPriority} onToday={onToday}
                 onDragStart={onTaskDragStart} onDragEnd={onTaskDragEnd}
                 onDragOver={(overId) => onTaskDragOver(overId, list.id)}
                 onDrop={(overId) => onTaskDrop(overId, list.id)} />
@@ -440,13 +466,13 @@ function ListCard({ list, tasks, onAddTask, onUpdateTask, onDeleteTask, onComple
           </>
         )}
       </div>
-      <NewTask onAdd={(text, pri) => onAddTask(list.id, text, pri)} />
+      <NewTask onAdd={(text, pri, today) => onAddTask(list.id, text, pri, today)} />
     </div>
   );
 }
 
 // ── SummaryView ───────────────────────────────────────────────────────────────
-function SummaryView({ allTasks, onComplete, onRank, onPriority, onUpdateTask }) {
+function SummaryView({ allTasks, onComplete, onRank, onPriority, onToday, onUpdateTask }) {
   const ranked = allTasks.filter((t) => t.rank != null && !t.completed).sort((a, b) => a.rank - b.rank);
   return (
     <div style={{ padding: "20px 24px", maxWidth: 680 }}>
@@ -462,6 +488,7 @@ function SummaryView({ allTasks, onComplete, onRank, onPriority, onUpdateTask })
             <InlineText value={task.text} onSave={(t) => onUpdateTask(task.id, { text: t })} multiline={false} textStyle={{ color: "#202124" }} placeholder="Task" />
             <PriorityBtn priority={task.priority} onChange={(p) => onPriority(task.id, p)} />
             <RankField rank={task.rank} onChange={(r) => onRank(task.id, r)} />
+            <TodayBtn today={task.today} onChange={(v) => onToday(task.id, v)} />
           </div>
         ))
       }
@@ -470,7 +497,7 @@ function SummaryView({ allTasks, onComplete, onRank, onPriority, onUpdateTask })
 }
 
 // ── PrioritySummaryView ───────────────────────────────────────────────────────
-function PrioritySummaryView({ allTasks, onComplete, onRank, onPriority, onUpdateTask }) {
+function PrioritySummaryView({ allTasks, onComplete, onRank, onPriority, onToday, onUpdateTask }) {
   const sorted = sortByPriorityThenRank(allTasks);
   const PLABEL = {
     H: { label: "High Priority",   color: "#e65100", bg: "#fff3e0", border: "#ffb74d" },
@@ -501,10 +528,53 @@ function PrioritySummaryView({ allTasks, onComplete, onRank, onPriority, onUpdat
                   <InlineText value={task.text} onSave={(t) => onUpdateTask(task.id, { text: t })} multiline={false} textStyle={{ color: "#202124" }} placeholder="Task" />
                   <PriorityBtn priority={task.priority} onChange={(p) => onPriority(task.id, p)} />
                   <RankField rank={task.rank} onChange={(r) => onRank(task.id, r)} />
+                  <TodayBtn today={task.today} onChange={(v) => onToday(task.id, v)} />
                 </div>
               </div>
             );
           })
+      }
+    </div>
+  );
+}
+
+// ── TodayView ─────────────────────────────────────────────────────────────────
+function TodayView({ allTasks, lists, onComplete, onRank, onPriority, onToday, onUpdateTask }) {
+  const todays = allTasks.filter(isToday);
+  const active = sortByPriorityThenRank(todays);
+  const done = todays.filter((t) => t.completed);
+  const listName = (id) => lists.find((l) => l.id === id)?.title ?? "";
+
+  const row = (task) => (
+    <div key={task.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", background: "white", borderRadius: 8, border: "1px solid #e0e0e0", marginBottom: 6, boxShadow: "0 1px 2px rgba(0,0,0,0.05)", opacity: task.completed ? 0.65 : 1 }}>
+      <input type="checkbox" checked={task.completed} onChange={() => onComplete(task.id)}
+        style={{ accentColor: "#1a73e8", flexShrink: 0, width: 15, height: 15, cursor: "pointer" }} />
+      <InlineText value={task.text} onSave={(t) => onUpdateTask(task.id, { text: t })} multiline={false}
+        textStyle={task.completed ? { textDecoration: "line-through", color: "#9aa0a6" } : { color: "#202124" }} placeholder="Task" />
+      <span style={{ fontSize: 11, color: "#9aa0a6", flexShrink: 0, maxWidth: 90, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{listName(task.listId)}</span>
+      <PriorityBtn priority={task.priority} onChange={(p) => onPriority(task.id, p)} />
+      <RankField rank={task.rank} onChange={(r) => onRank(task.id, r)} />
+      <TodayBtn today={task.today} onChange={(v) => onToday(task.id, v)} />
+    </div>
+  );
+
+  return (
+    <div style={{ padding: "20px 24px", maxWidth: 680 }}>
+      <h2 style={{ margin: "0 0 4px", fontSize: 18, fontWeight: 600, color: "#202124" }}>📅 Today</h2>
+      <p style={{ margin: "0 0 16px", fontSize: 13, color: "#5f6368" }}>Tasks marked "T" — sorted by priority, then rank. Click T on a task to remove it from today.</p>
+      {todays.length === 0
+        ? <div style={{ padding: 24, background: "white", borderRadius: 8, border: "1px solid #e0e0e0", color: "#9aa0a6", fontSize: 14, textAlign: "center" }}>Nothing planned for today. Click the box next to the rank on any task to mark it "T".</div>
+        : (
+          <>
+            {active.map(row)}
+            {done.length > 0 && (
+              <>
+                <div style={{ fontSize: 12, color: "#5f6368", margin: "16px 0 8px" }}>Completed ({done.length})</div>
+                {done.map(row)}
+              </>
+            )}
+          </>
+        )
       }
     </div>
   );
@@ -568,22 +638,25 @@ function TaskApp({ user }) {
     </div>
   );
 
-  const { lists, tasks, listOrder } = data;
+  // Firebase drops empty arrays, so guard against missing fields
+  const lists = data.lists ?? [];
+  const tasks = data.tasks ?? [];
+  const listOrder = data.listOrder ?? [];
   const orderedLists = listOrder.map((id) => lists.find((l) => l.id === id)).filter(Boolean);
 
-  const addList = () => { const id = uid(); update((d) => ({ ...d, lists: [...d.lists, { id, title: "New List", sort: "manual" }], listOrder: [...d.listOrder, id] })); setActiveView(id); };
+  const addList = () => { const id = uid(); update((d) => ({ ...d, lists: [...(d.lists ?? []), { id, title: "New List", sort: "manual" }], listOrder: [...(d.listOrder ?? []), id] })); setActiveView(id); };
   const deleteList = (listId) => {
     update((d) => {
-      const removedIds = d.tasks.filter((t) => t.listId === listId).map((t) => t.id);
-      let ts = [...d.tasks];
+      const removedIds = (d.tasks ?? []).filter((t) => t.listId === listId).map((t) => t.id);
+      let ts = [...(d.tasks ?? [])];
       removedIds.forEach((tid) => { ts = clearAndCompactRank(ts, tid); });
-      return { ...d, lists: d.lists.filter((l) => l.id !== listId), tasks: ts.filter((t) => t.listId !== listId), listOrder: d.listOrder.filter((id) => id !== listId) };
+      return { ...d, lists: (d.lists ?? []).filter((l) => l.id !== listId), tasks: ts.filter((t) => t.listId !== listId), listOrder: (d.listOrder ?? []).filter((id) => id !== listId) };
     });
     if (activeView === listId) setActiveView("__summary__");
   };
   const renameList = (listId, title) => update((d) => ({ ...d, lists: d.lists.map((l) => l.id === listId ? { ...l, title } : l) }));
   const sortList = (listId, sort) => update((d) => ({ ...d, lists: d.lists.map((l) => l.id === listId ? { ...l, sort } : l) }));
-  const addTask = (listId, text, priority) => update((d) => ({ ...d, tasks: [...d.tasks, { id: uid(), listId, text, priority, rank: null, completed: false }] }));
+  const addTask = (listId, text, priority, today = null) => update((d) => ({ ...d, tasks: [...(d.tasks ?? []), { id: uid(), listId, text, priority, rank: null, today: today ?? null, completed: false }] }));
   const updateTask = (taskId, patch) => update((d) => ({ ...d, tasks: d.tasks.map((t) => t.id === taskId ? { ...t, ...patch } : t) }));
   const deleteTask = (taskId) => update((d) => ({ ...d, tasks: clearAndCompactRank(d.tasks, taskId).filter((t) => t.id !== taskId) }));
   const completeTask = (taskId) => update((d) => {
@@ -597,6 +670,7 @@ function TaskApp({ user }) {
   });
   const changeRank = (taskId, r) => update((d) => ({ ...d, tasks: applySmartRank(d.tasks, taskId, r) }));
   const changePriority = (taskId, p) => update((d) => ({ ...d, tasks: d.tasks.map((t) => t.id === taskId ? { ...t, priority: p } : t) }));
+  const changeToday = (taskId, v) => update((d) => ({ ...d, tasks: d.tasks.map((t) => t.id === taskId ? { ...t, today: v === "T" ? "T" : null } : t) }));
 
   const onTaskDragStart = (taskId) => { taskDragRef.current = { taskId }; setDraggingTaskId(taskId); };
   const onTaskDragEnd = () => { setDraggingTaskId(null); taskDragRef.current = {}; };
@@ -633,10 +707,12 @@ function TaskApp({ user }) {
     onListDragEnd();
   };
 
+  const todayCount = tasks.filter((t) => isToday(t) && !t.completed).length;
+
   const visibleLists = activeView === "__all__" ? orderedLists : orderedLists.filter((l) => l.id === activeView);
   const sharedProps = {
     onUpdateTask: updateTask, onDeleteTask: deleteTask, onCompleteTask: completeTask,
-    onRank: changeRank, onPriority: changePriority,
+    onRank: changeRank, onPriority: changePriority, onToday: changeToday,
     onTaskDragStart, onTaskDragEnd, onTaskDragOver, onTaskDrop,
     onListDragStart, onListDragEnd, onListDragOver, onListDrop, draggingTaskId,
   };
@@ -652,6 +728,7 @@ function TaskApp({ user }) {
           <SyncDot status={syncStatus} />
         </div>
         <nav style={{ flex: 1, overflowY: "auto", padding: "0 8px", minWidth: 220 }}>
+          <NavItem label="📅 Today" count={todayCount} active={activeView === "__today__"} onClick={() => setActiveView("__today__")} />
           <NavItem label="⭐ Focus Summary" active={activeView === "__summary__"} onClick={() => setActiveView("__summary__")} />
           <NavItem label="🎯 Priority Summary" active={activeView === "__priority__"} onClick={() => setActiveView("__priority__")} />
           <NavItem label="⊞ Board View" active={activeView === "__all__"} onClick={() => setActiveView("__all__")} />
@@ -682,7 +759,8 @@ function TaskApp({ user }) {
             <span style={{ display: "block", width: 18, height: 2, background: "#5f6368", borderRadius: 2 }} />
           </button>
           <span style={{ fontSize: 15, fontWeight: 600, color: "#202124", flex: 1 }}>
-            {activeView === "__summary__" ? "⭐ Focus Summary"
+            {activeView === "__today__" ? "📅 Today"
+              : activeView === "__summary__" ? "⭐ Focus Summary"
               : activeView === "__priority__" ? "🎯 Priority Summary"
               : activeView === "__all__" ? "⊞ Board View"
               : orderedLists.find((l) => l.id === activeView)?.title ?? "Tasks"}
@@ -699,13 +777,17 @@ function TaskApp({ user }) {
         </div>
 
         <main style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
-          {activeView === "__summary__" ? (
+          {activeView === "__today__" ? (
             <div style={{ flex: 1, overflowY: "auto" }}>
-              <SummaryView allTasks={tasks} onComplete={completeTask} onRank={changeRank} onPriority={changePriority} onUpdateTask={updateTask} />
+              <TodayView allTasks={tasks} lists={lists} onComplete={completeTask} onRank={changeRank} onPriority={changePriority} onToday={changeToday} onUpdateTask={updateTask} />
+            </div>
+          ) : activeView === "__summary__" ? (
+            <div style={{ flex: 1, overflowY: "auto" }}>
+              <SummaryView allTasks={tasks} onComplete={completeTask} onRank={changeRank} onPriority={changePriority} onToday={changeToday} onUpdateTask={updateTask} />
             </div>
           ) : activeView === "__priority__" ? (
             <div style={{ flex: 1, overflowY: "auto" }}>
-              <PrioritySummaryView allTasks={tasks} onComplete={completeTask} onRank={changeRank} onPriority={changePriority} onUpdateTask={updateTask} />
+              <PrioritySummaryView allTasks={tasks} onComplete={completeTask} onRank={changeRank} onPriority={changePriority} onToday={changeToday} onUpdateTask={updateTask} />
             </div>
           ) : (
             <div style={{ flex: 1, overflowX: "auto", overflowY: "hidden", padding: 16, display: "flex", gap: 14, alignItems: "flex-start" }}>
