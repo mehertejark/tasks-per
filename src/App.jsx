@@ -75,6 +75,20 @@ function sortByPriorityThenRank(tasks) {
     });
 }
 
+function sortByRankThenPriority(tasks) {
+  const PORD = { H: 0, M: 1, L: 2 };
+  return tasks
+    .filter((t) => !t.completed)
+    .sort((a, b) => {
+      // Ranked tasks first (lowest rank number first), unranked last
+      if (a.rank != null && b.rank == null) return -1;
+      if (a.rank == null && b.rank != null) return 1;
+      if (a.rank != null && b.rank != null && a.rank !== b.rank) return a.rank - b.rank;
+      // Tie-break (or both unranked): priority H→M→L
+      return (PORD[a.priority] ?? 9) - (PORD[b.priority] ?? 9);
+    });
+}
+
 function applySmartRank(allTasks, taskId, newRank) {
   let tasks = allTasks.map((t) => ({ ...t }));
   const task = tasks.find((t) => t.id === taskId);
@@ -541,7 +555,7 @@ function PrioritySummaryView({ allTasks, onComplete, onRank, onPriority, onToday
 // ── TodayView ─────────────────────────────────────────────────────────────────
 function TodayView({ allTasks, lists, onComplete, onRank, onPriority, onToday, onUpdateTask }) {
   const todays = allTasks.filter(isToday);
-  const active = sortByPriorityThenRank(todays);
+  const active = sortByRankThenPriority(todays);
   const done = todays.filter((t) => t.completed);
   const listName = (id) => lists.find((l) => l.id === id)?.title ?? "";
 
@@ -561,7 +575,7 @@ function TodayView({ allTasks, lists, onComplete, onRank, onPriority, onToday, o
   return (
     <div style={{ padding: "20px 24px", maxWidth: 680 }}>
       <h2 style={{ margin: "0 0 4px", fontSize: 18, fontWeight: 600, color: "#202124" }}>📅 Today</h2>
-      <p style={{ margin: "0 0 16px", fontSize: 13, color: "#5f6368" }}>Tasks marked "T" — sorted by priority, then rank. Click T on a task to remove it from today.</p>
+      <p style={{ margin: "0 0 16px", fontSize: 13, color: "#5f6368" }}>Tasks marked "T" — sorted by rank, then priority. Click T on a task to remove it from today.</p>
       {todays.length === 0
         ? <div style={{ padding: 24, background: "white", borderRadius: 8, border: "1px solid #e0e0e0", color: "#9aa0a6", fontSize: 14, textAlign: "center" }}>Nothing planned for today. Click the box next to the rank on any task to mark it "T".</div>
         : (
