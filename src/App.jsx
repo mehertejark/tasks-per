@@ -748,7 +748,7 @@ function ListCard({
   );
 }
 
-// ── Shared Summary Row (used across Summary, Priority, Timeline, Stakeholder, Category views) ──
+// ── Shared Summary Row ────────────────────────────────────────────────────────
 function SummaryTaskRow({
   task, lists, stakeholders, categories, showListName = false, showLeadingRank = false,
   onComplete, onRank, onPriority, onTimeline, onStakeholder, onCategory, onUpdateTask,
@@ -848,7 +848,7 @@ function PrioritySummaryView({ allTasks, stakeholders, categories, onComplete, o
   );
 }
 
-// ── TimelineView (formerly TodayView) ─────────────────────────────────────────
+// ── TimelineView ──────────────────────────────────────────────────────────────
 function TimelineView({ allTasks, lists, stakeholders, categories, onComplete, onRank, onPriority, onTimeline, onStakeholder, onCategory, onUpdateTask }) {
   const [selectedTimeline, setSelectedTimeline] = useState("T");
 
@@ -907,7 +907,7 @@ function TimelineView({ allTasks, lists, stakeholders, categories, onComplete, o
   );
 }
 
-// ── TagFilteredView (shared for Stakeholder Filter View & Category Filter View) ─
+// ── TagFilteredView (Stakeholder & Category Filtered Views) ───────────────────
 function TagFilteredView({
   title, icon, items, fieldKey, emptyConfigMsg,
   allTasks, lists, stakeholders, categories,
@@ -991,7 +991,7 @@ function TagFilteredView({
   );
 }
 
-// ── LookupManagerView (Manage Stakeholders [2 letters] & Categories [1 letter] with Drag-to-Reorder) ──
+// ── LookupManagerView (Manage Stakeholders & Categories with Drag-to-Reorder) ─
 function LookupManagerView({ title, icon, singular, maxLen, items, onAdd, onUpdate, onDelete, onReorder }) {
   const [name, setName] = useState("");
   const [abbr, setAbbr] = useState("");
@@ -1135,7 +1135,7 @@ function NavItem({ label, icon, count, active, onClick }) {
 // ── TaskApp (shown after successful login) ────────────────────────────────────
 function TaskApp({ user }) {
   const [data, setData] = useState(null);
-  const [activeView, setActiveView] = useState("__summary__");
+  const [activeView, setActiveView] = useState("__all__");
   const [syncStatus, setSyncStatus] = useState("connecting");
   const [ready, setReady] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -1221,7 +1221,7 @@ function TaskApp({ user }) {
         listOrder: (d.listOrder ?? []).filter((id) => id !== listId),
       };
     });
-    if (activeView === listId) setActiveView("__summary__");
+    if (activeView === listId) setActiveView("__all__");
   };
   const renameList = (listId, title) => update((d) => ({ ...d, lists: (d.lists ?? []).map((l) => (l.id === listId ? { ...l, title } : l)) }));
   const sortList = (listId, sort) => update((d) => ({ ...d, lists: (d.lists ?? []).map((l) => (l.id === listId ? { ...l, sort } : l)) }));
@@ -1358,12 +1358,12 @@ function TaskApp({ user }) {
 
   const getHeaderTitle = () => {
     switch (activeView) {
+      case "__all__": return "⊞ Board View";
       case "__timeline__": return "📅 Timeline";
       case "__summary__": return "⭐ Focus Summary";
       case "__priority__": return "🎯 Priority Summary";
       case "__by_stakeholder__": return "👤 By Stakeholder";
       case "__by_category__": return "📂 By Category";
-      case "__all__": return "⊞ Board View";
       case "__stakeholders__": return "👥 Stakeholders";
       case "__categories__": return "🏷️ Categories";
       default: return orderedLists.find((l) => l.id === activeView)?.title ?? "Tasks";
@@ -1381,12 +1381,12 @@ function TaskApp({ user }) {
           <SyncDot status={syncStatus} />
         </div>
         <nav style={{ flex: 1, overflowY: "auto", padding: "0 8px", minWidth: 230 }}>
+          <NavItem label="⊞ Board View" active={activeView === "__all__"} onClick={() => setActiveView("__all__")} />
           <NavItem label="📅 Timeline" count={timelineCount} active={activeView === "__timeline__"} onClick={() => setActiveView("__timeline__")} />
           <NavItem label="⭐ Focus Summary" active={activeView === "__summary__"} onClick={() => setActiveView("__summary__")} />
           <NavItem label="🎯 Priority Summary" active={activeView === "__priority__"} onClick={() => setActiveView("__priority__")} />
           <NavItem label="👤 By Stakeholder" active={activeView === "__by_stakeholder__"} onClick={() => setActiveView("__by_stakeholder__")} />
           <NavItem label="📂 By Category" active={activeView === "__by_category__"} onClick={() => setActiveView("__by_category__")} />
-          <NavItem label="⊞ Board View" active={activeView === "__all__"} onClick={() => setActiveView("__all__")} />
           <NavItem label="👥 Stakeholders" count={stakeholders.length} active={activeView === "__stakeholders__"} onClick={() => setActiveView("__stakeholders__")} />
           <NavItem label="🏷️ Categories" count={categories.length} active={activeView === "__categories__"} onClick={() => setActiveView("__categories__")} />
 
